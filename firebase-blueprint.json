@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Horizon Watch player profile storing private account metadata and the active cloud chronicle pointer.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name from Google Sign-In.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (PII, owner-only).",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google avatar URL.",
+          "maxLength": 500
+        },
+        "activeChronicleId": {
+          "type": "string",
+          "description": "ID of the player's currently active cloud chronicle, or null.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "activeChronicleId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Chronicle": {
+      "title": "Chronicle",
+      "description": "A persistent Horizon Watch campaign belonging to a single authenticated player, storing current state metadata and telemetry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Chronicle document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable chronicle label (Book and active POV hero).",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "povHeroId": {
+          "type": "string",
+          "description": "Active playable perspective hero identifier.",
+          "enum": ["Quentin", "Floyd", "Clara", "Grant", "Elias", "Nova", "Elaine"],
+          "maxLength": 20
+        },
+        "bookNumber": {
+          "type": "integer",
+          "description": "Current volume in the heptalogy (1 through 7)."
+        },
+        "turnCount": {
+          "type": "integer",
+          "description": "Number of completed turns in this chronicle."
+        },
+        "endingReached": {
+          "type": "string",
+          "description": "Canonical ending title if reached, otherwise null.",
+          "maxLength": 160
+        },
+        "gameState": {
+          "type": "object",
+          "description": "Native Firestore map representing the latest GameState snapshot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chronicle was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the chronicle was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "povHeroId",
+        "bookNumber",
+        "turnCount",
+        "endingReached",
+        "gameState",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChronicleTurn": {
+      "title": "ChronicleTurn",
+      "description": "An individual narrative turn inside a Chronicle subcollection, storing prose, telemetry bleed, choices, and state snapshot.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Turn document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID for rule-enforced list queries.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chronicleId": {
+          "type": "string",
+          "description": "Parent Chronicle document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "turn_number": {
+          "type": "integer",
+          "description": "Sequential turn number starting at 1."
+        },
+        "player_action": {
+          "type": "string",
+          "description": "Player decision or custom action leading to this turn, or null on opening turn.",
+          "maxLength": 2000
+        },
+        "scene_header": {
+          "type": "object",
+          "description": "Scene header metadata for the turn."
+        },
+        "narrative_paragraphs": {
+          "type": "array",
+          "description": "Bounded list of prose paragraphs (1 to 20 entries)."
+        },
+        "curator_telemetry_bleed": {
+          "type": "string",
+          "description": "Optional Boundary Curator telemetry bleed text, or null.",
+          "maxLength": 4000
+        },
+        "choices": {
+          "type": "array",
+          "description": "Bounded list of up to 8 tactical choice objects."
+        },
+        "state": {
+          "type": "object",
+          "description": "Native Firestore map of the GameState at the end of this turn."
+        },
+        "ending_reached": {
+          "type": "string",
+          "description": "Canonical ending title if reached on this turn, or null.",
+          "maxLength": 160
+        },
+        "book_transition_hint": {
+          "type": "string",
+          "description": "Optional hint when a book climax is reached, or null.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the turn was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the turn was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "chronicleId",
+        "turn_number",
+        "player_action",
+        "scene_header",
+        "narrative_paragraphs",
+        "curator_telemetry_bleed",
+        "choices",
+        "state",
+        "ending_reached",
+        "book_transition_hint",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user account documents indexed by Firebase Auth UID. Strictly owner-only read/write."
+    },
+    "/users/{userId}/chronicles/{chronicleId}": {
+      "schema": {
+        "$ref": "#/entities/Chronicle"
+      },
+      "description": "Saved Horizon Watch campaigns owned by a single player."
+    },
+    "/users/{userId}/chronicles/{chronicleId}/turns/{turnId}": {
+      "schema": {
+        "$ref": "#/entities/ChronicleTurn"
+      },
+      "description": "Ordered turn history documents inside a player's Chronicle."
+    }
+  }
+}

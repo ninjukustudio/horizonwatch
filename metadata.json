@@ -1,0 +1,6 @@
+{
+  "name": "Horizon Watch",
+  "description": "An interactive hard-sci-fi and cosmic-noir text RPG spanning a seven-book heptalogy across seven playable perspectives.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
