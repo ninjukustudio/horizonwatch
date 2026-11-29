@@ -1,5 +1,6 @@
 import React from 'react';
 import { LogIn, LogOut } from 'lucide-react';
+import { HorizonWatchLogo } from './HorizonWatchLogo';
 
 export type AppView = 'chronicle' | 'telemetry' | 'dossier' | 'heptalogy';
 
@@ -41,9 +42,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('chronicle')}
-          className="font-display text-lg font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0 hover:text-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0 hover:text-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
         >
-          Horizon Watch
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/30 bg-[#0B0E17] p-1">
+            <HorizonWatchLogo className="w-full h-full" />
+          </span>
+          <span>Horizon Watch</span>
         </button>
 
         <nav className="flex items-center gap-5 sm:gap-7 overflow-x-auto" aria-label="Primary navigation">

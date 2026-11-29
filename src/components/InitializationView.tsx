@@ -3,6 +3,7 @@ import { ArrowRight, Cloud, LogIn, RotateCcw, Trash2, Upload } from 'lucide-reac
 import type { BookNumber, HeroId } from '../types/horizon';
 import type { ChronicleSummaryDoc } from '../services/chronicleStore';
 import { BOOKS, HERO_PROFILES } from '../data/horizonLore';
+import { HorizonWatchLogo } from './HorizonWatchLogo';
 
 interface InitializationViewProps {
   selectedHero: HeroId;
@@ -65,9 +66,14 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
             <p className="font-mono text-xs uppercase tracking-widest text-cyan-400">
               Seven-Book Hard Sci-Fi &amp; Cosmic-Noir RPG
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-slate-50 leading-[1.1]">
-              Horizon Watch
-            </h1>
+            <div className="flex items-center gap-4">
+              <div className="inline-flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-lg border border-cyan-500/35 bg-[#0B0E17] p-2">
+                <HorizonWatchLogo className="w-full h-full" />
+              </div>
+              <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-slate-50 leading-[1.1]">
+                Horizon Watch
+              </h1>
+            </div>
             <p className="max-w-2xl text-base text-slate-300 leading-relaxed">
               Above the North Atlantic squall line, the Watch Tower’s beacon cuts through
               salt spray and Cherenkov haze—a promise that seven scientists can still outrun
