@@ -1,10 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { ArrowRight, Cloud, LogIn, RotateCcw, Trash2, Upload } from 'lucide-react';
 import type { BookNumber, HeroId } from '../types/horizon';
 import type { ChronicleSummaryDoc } from '../services/chronicleStore';
 import { BOOKS, HERO_PROFILES } from '../data/horizonLore';
 
 interface InitializationViewProps {
+  selectedHero: HeroId;
+  onSelectHero: (heroId: HeroId) => void;
+  selectedBook: BookNumber;
+  onSelectBook: (bookNumber: BookNumber) => void;
   onStartGame: (heroId: HeroId, bookNumber: BookNumber) => void;
   hasSavedSession: boolean;
   onResumeSaved: () => void;
@@ -21,6 +25,10 @@ interface InitializationViewProps {
 }
 
 export const InitializationView: React.FC<InitializationViewProps> = ({
+  selectedHero,
+  onSelectHero,
+  selectedBook,
+  onSelectBook,
   onStartGame,
   hasSavedSession,
   onResumeSaved,
@@ -35,8 +43,6 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
   onSignIn,
   isSigningIn,
 }) => {
-  const [selectedHero, setSelectedHero] = useState<HeroId>('Quentin');
-  const [selectedBook, setSelectedBook] = useState<BookNumber>(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeHeroProfile = HERO_PROFILES.find((h) => h.id === selectedHero)!;
@@ -63,11 +69,13 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
               Horizon Watch
             </h1>
             <p className="max-w-2xl text-base text-slate-300 leading-relaxed">
-              Every phenomenon obeys 21st-century physics and two unforgiving extensions:
-              Subprotonic Quark Fission and Quantum Chronodynamics (QKD). Inside the North
-              Atlantic Watch Tower, seven specialists form the Hadronic Circuit—anchoring
-              one woman against backward temporal erasure while incurring a silent thermodynamic
-              debt across parallel realities.
+              Above the North Atlantic squall line, the Watch Tower’s beacon cuts through
+              salt spray and Cherenkov haze—a promise that seven scientists can still outrun
+              the sky when it splits open. To the world below, Horizon Watch are untouchable:
+              solar-gold interceptors, stitched gravity, impossible rescues made routine. Yet
+              every time the containment sirens quiet and Clara’s pulse steadies in the dark,
+              a fainter tremor answers from beyond the bulkhead—an unpaid ledger waiting to
+              come due.
             </p>
           </div>
 
@@ -281,7 +289,7 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
               <button
                 key={hero.id}
                 type="button"
-                onClick={() => setSelectedHero(hero.id)}
+                onClick={() => onSelectHero(hero.id)}
                 className={`text-left p-5 border transition-colors flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                   isSelected
                     ? 'border-cyan-400 bg-[#0E1522]'
@@ -360,7 +368,7 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
               <button
                 key={book.number}
                 type="button"
-                onClick={() => setSelectedBook(book.number)}
+                onClick={() => onSelectBook(book.number)}
                 className={`text-left p-4 border transition-colors flex flex-col justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                   isSelected
                     ? 'border-cyan-400 bg-[#0E1522]'

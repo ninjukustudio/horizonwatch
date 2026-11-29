@@ -45,8 +45,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
       if (!nextUser) {
+        setUser(null);
         setProfile(null);
         setChronicles([]);
         setAuthReady(true);
@@ -54,14 +54,18 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       if (!nextUser.emailVerified) {
+        setUser(nextUser);
         setAuthError('A verified Google account email is required for cloud chronicle sync.');
         setAuthReady(true);
         return;
       }
 
+      setAuthReady(false);
       try {
         await ensureUserProfile(nextUser);
+        setUser(nextUser);
       } catch (err) {
+        setUser(nextUser);
         setFatalError(err instanceof Error ? err : new Error(String(err)));
       } finally {
         setAuthReady(true);

@@ -68,6 +68,8 @@ export default function App() {
   } = useFirebase();
 
   const [activeView, setActiveView] = useState<AppView>('chronicle');
+  const [selectedHero, setSelectedHero] = useState<HeroId>('Quentin');
+  const [selectedBook, setSelectedBook] = useState<BookNumber>(1);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [turns, setTurns] = useState<TurnEntry[]>([]);
   const [activeChronicleId, setActiveChronicleId] = useState<string | null>(null);
@@ -309,6 +311,8 @@ export default function App() {
   };
 
   const handleStartGame = (heroId: HeroId, bookNumber: BookNumber) => {
+    setSelectedHero(heroId);
+    setSelectedBook(bookNumber);
     const initialState = createInitialGameState(heroId, bookNumber);
     executeTurnRequest(
       {
@@ -581,6 +585,10 @@ export default function App() {
 
       {activeView === 'chronicle' && !hasActiveSession && (
         <InitializationView
+          selectedHero={selectedHero}
+          onSelectHero={setSelectedHero}
+          selectedBook={selectedBook}
+          onSelectBook={setSelectedBook}
           onStartGame={handleStartGame}
           hasSavedSession={hasSavedSession}
           onResumeSaved={handleResumeSaved}
@@ -628,6 +636,7 @@ export default function App() {
       {activeView === 'heptalogy' && (
         <HeptalogyIndexView
           gameState={gameState}
+          selectedHero={selectedHero}
           onJumpToBook={handleStartGame}
           isLoading={isLoading}
         />

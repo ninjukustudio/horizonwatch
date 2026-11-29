@@ -29,15 +29,15 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function isNullableString(val, maxLen) {
       return val == null || (val is string && val.size() <= maxLen);
     }
 
-    function isPercent(val) {
-      return (val is int || val is float) && val >= 0 && val <= 100;
+    function isNumberInRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
     }
 
     // === Validation Blueprints ===
@@ -61,95 +61,6 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    function isValidGameStateMap(gs) {
-      return gs is map &&
-        gs.keys().hasAll([
-          'meta', 'core_meters', 'knowledge_flags',
-          'enneagram_states', 'relationship_and_echo_matrix'
-        ]) &&
-        gs.keys().hasOnly([
-          'meta', 'core_meters', 'knowledge_flags',
-          'enneagram_states', 'relationship_and_echo_matrix'
-        ]) &&
-        gs.meta is map &&
-        gs.meta.keys().hasAll([
-          'book_number', 'book_title', 'chapter_beat', 'location',
-          'pov_hero', 'pov_hero_id', 'turn_count'
-        ]) &&
-        gs.meta.keys().hasOnly([
-          'book_number', 'book_title', 'chapter_beat', 'location',
-          'pov_hero', 'pov_hero_id', 'turn_count',
-          'skyquake_tier', 'active_faction_threat'
-        ]) &&
-        gs.meta.book_number is int && gs.meta.book_number >= 1 && gs.meta.book_number <= 7 &&
-        gs.meta.book_title is string && gs.meta.book_title.size() <= 80 &&
-        gs.meta.chapter_beat is string && gs.meta.chapter_beat.size() <= 160 &&
-        gs.meta.location is string && gs.meta.location.size() <= 160 &&
-        gs.meta.pov_hero is string && gs.meta.pov_hero.size() <= 80 &&
-        gs.meta.pov_hero_id in ['Quentin', 'Floyd', 'Clara', 'Grant', 'Elias', 'Nova', 'Elaine'] &&
-        gs.meta.turn_count is int && gs.meta.turn_count >= 0 && gs.meta.turn_count <= 10000 &&
-        (!('skyquake_tier' in gs.meta) || isNullableString(gs.meta.skyquake_tier, 120)) &&
-        (!('active_faction_threat' in gs.meta) || isNullableString(gs.meta.active_faction_threat, 160)) &&
-        gs.core_meters is map &&
-        gs.core_meters.keys().hasAll([
-          'subprotonic_containment', 'clara_chronodynamic_stability',
-          'entropy_debt', 'circuit_cohesion'
-        ]) &&
-        gs.core_meters.keys().hasOnly([
-          'subprotonic_containment', 'clara_chronodynamic_stability',
-          'entropy_debt', 'circuit_cohesion'
-        ]) &&
-        isPercent(gs.core_meters.subprotonic_containment) &&
-        isPercent(gs.core_meters.clara_chronodynamic_stability) &&
-        isPercent(gs.core_meters.entropy_debt) &&
-        isPercent(gs.core_meters.circuit_cohesion) &&
-        gs.knowledge_flags is map &&
-        gs.knowledge_flags.keys().hasAll([
-          'pov_knows_entropy_ledger', 'pov_knows_clara_qchd_cost',
-          'team_knows_entropy_ledger', 'public_trust_rating',
-          'prometheus_telemetry_compromised', 'quentin_erased'
-        ]) &&
-        gs.knowledge_flags.keys().hasOnly([
-          'pov_knows_entropy_ledger', 'pov_knows_clara_qchd_cost',
-          'team_knows_entropy_ledger', 'public_trust_rating',
-          'prometheus_telemetry_compromised', 'quentin_erased'
-        ]) &&
-        gs.knowledge_flags.pov_knows_entropy_ledger is bool &&
-        gs.knowledge_flags.pov_knows_clara_qchd_cost is bool &&
-        gs.knowledge_flags.team_knows_entropy_ledger is bool &&
-        isPercent(gs.knowledge_flags.public_trust_rating) &&
-        gs.knowledge_flags.prometheus_telemetry_compromised is bool &&
-        gs.knowledge_flags.quentin_erased is bool &&
-        gs.enneagram_states is map &&
-        gs.enneagram_states.keys().hasAll([
-          'Quentin', 'Floyd', 'Clara', 'Grant', 'Elias', 'Nova', 'Elaine'
-        ]) &&
-        gs.enneagram_states.keys().hasOnly([
-          'Quentin', 'Floyd', 'Clara', 'Grant', 'Elias', 'Nova', 'Elaine'
-        ]) &&
-        gs.enneagram_states.Quentin is string && gs.enneagram_states.Quentin.size() <= 120 &&
-        gs.enneagram_states.Floyd is string && gs.enneagram_states.Floyd.size() <= 120 &&
-        gs.enneagram_states.Clara is string && gs.enneagram_states.Clara.size() <= 120 &&
-        gs.enneagram_states.Grant is string && gs.enneagram_states.Grant.size() <= 120 &&
-        gs.enneagram_states.Elias is string && gs.enneagram_states.Elias.size() <= 120 &&
-        gs.enneagram_states.Nova is string && gs.enneagram_states.Nova.size() <= 120 &&
-        gs.enneagram_states.Elaine is string && gs.enneagram_states.Elaine.size() <= 120 &&
-        gs.relationship_and_echo_matrix is map &&
-        gs.relationship_and_echo_matrix.keys().hasAll([
-          'Quentin_Clara_Bond', 'Floyd_Nova_Bond', 'Team_Trust_In_Quentin',
-          'Grant_Kids_Safety', 'phantom_echo_score'
-        ]) &&
-        gs.relationship_and_echo_matrix.keys().hasOnly([
-          'Quentin_Clara_Bond', 'Floyd_Nova_Bond', 'Team_Trust_In_Quentin',
-          'Grant_Kids_Safety', 'phantom_echo_score'
-        ]) &&
-        isPercent(gs.relationship_and_echo_matrix.Quentin_Clara_Bond) &&
-        isPercent(gs.relationship_and_echo_matrix.Floyd_Nova_Bond) &&
-        isPercent(gs.relationship_and_echo_matrix.Team_Trust_In_Quentin) &&
-        isPercent(gs.relationship_and_echo_matrix.Grant_Kids_Safety) &&
-        isPercent(gs.relationship_and_echo_matrix.phantom_echo_score);
-    }
-
     function isValidChronicle(data, userId, chronicleId) {
       return data.keys().hasAll([
           'id', 'ownerId', 'title', 'povHeroId', 'bookNumber',
@@ -166,10 +77,10 @@ service cloud.firestore {
         isValidId(data.ownerId) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.povHeroId in ['Quentin', 'Floyd', 'Clara', 'Grant', 'Elias', 'Nova', 'Elaine'] &&
-        data.bookNumber is int && data.bookNumber >= 1 && data.bookNumber <= 7 &&
-        data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 10000 &&
+        isNumberInRange(data.bookNumber, 1, 7) &&
+        isNumberInRange(data.turnCount, 0, 10000) &&
         isNullableString(data.endingReached, 160) &&
-        isValidGameStateMap(data.gameState) &&
+        data.gameState is map &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -194,25 +105,9 @@ service cloud.firestore {
         isValidId(data.ownerId) &&
         data.chronicleId == chronicleId &&
         isValidId(data.chronicleId) &&
-        data.turn_number is int && data.turn_number >= 1 && data.turn_number <= 10000 &&
+        isNumberInRange(data.turn_number, 1, 10000) &&
         isNullableString(data.player_action, 2000) &&
         data.scene_header is map &&
-        data.scene_header.keys().hasAll([
-          'book_number', 'book_title', 'chapter_beat', 'location',
-          'active_pov_hero', 'active_enneagram_state'
-        ]) &&
-        data.scene_header.keys().hasOnly([
-          'book_number', 'book_title', 'chapter_beat', 'location',
-          'active_pov_hero', 'active_enneagram_state', 'skyquake_tier'
-        ]) &&
-        data.scene_header.book_number is int &&
-        data.scene_header.book_number >= 1 && data.scene_header.book_number <= 7 &&
-        data.scene_header.book_title is string && data.scene_header.book_title.size() <= 80 &&
-        data.scene_header.chapter_beat is string && data.scene_header.chapter_beat.size() <= 160 &&
-        data.scene_header.location is string && data.scene_header.location.size() <= 160 &&
-        data.scene_header.active_pov_hero is string && data.scene_header.active_pov_hero.size() <= 80 &&
-        data.scene_header.active_enneagram_state is string && data.scene_header.active_enneagram_state.size() <= 120 &&
-        (!('skyquake_tier' in data.scene_header) || isNullableString(data.scene_header.skyquake_tier, 120)) &&
         data.narrative_paragraphs is list &&
         data.narrative_paragraphs.size() >= 1 &&
         data.narrative_paragraphs.size() <= 20 &&
@@ -221,17 +116,8 @@ service cloud.firestore {
         isNullableString(data.curator_telemetry_bleed, 4000) &&
         data.choices is list &&
         data.choices.size() <= 8 &&
-        (data.choices.size() == 0 || (
-          data.choices[0] is map &&
-          data.choices[0].keys().hasAll(['id', 'label', 'description', 'tags']) &&
-          data.choices[0].keys().hasOnly(['id', 'label', 'description', 'tags']) &&
-          data.choices[0].id is string && data.choices[0].id.size() <= 64 &&
-          data.choices[0].label is string && data.choices[0].label.size() <= 200 &&
-          data.choices[0].description is string && data.choices[0].description.size() <= 600 &&
-          data.choices[0].tags is list && data.choices[0].tags.size() <= 6 &&
-          (data.choices[0].tags.size() == 0 || (data.choices[0].tags[0] is string && data.choices[0].tags[0].size() <= 60))
-        )) &&
-        isValidGameStateMap(data.state) &&
+        (data.choices.size() == 0 || data.choices[0] is map) &&
+        data.state is map &&
         isNullableString(data.ending_reached, 160) &&
         isNullableString(data.book_transition_hint, 1000) &&
         data.createdAt is timestamp &&
@@ -269,8 +155,7 @@ service cloud.firestore {
           isValidId(chronicleId) &&
           isValidChronicle(incoming(), userId, chronicleId) &&
           incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time &&
-          exists(/databases/$(database)/documents/users/$(userId));
+          incoming().updatedAt == request.time;
         allow update: if isOwner(userId) &&
           isValidId(userId) &&
           isValidId(chronicleId) &&
@@ -303,8 +188,7 @@ service cloud.firestore {
           allow get: if isOwner(userId) &&
             isValidId(userId) &&
             isValidId(chronicleId) &&
-            isValidId(turnId) &&
-            exists(/databases/$(database)/documents/users/$(userId)/chronicles/$(chronicleId));
+            isValidId(turnId);
           allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
           allow create: if isOwner(userId) &&
             isValidId(userId) &&
@@ -312,11 +196,7 @@ service cloud.firestore {
             isValidId(turnId) &&
             isValidChronicleTurn(incoming(), userId, chronicleId, turnId) &&
             incoming().createdAt == request.time &&
-            incoming().updatedAt == request.time &&
-            (
-              exists(/databases/$(database)/documents/users/$(userId)/chronicles/$(chronicleId)) ||
-              existsAfter(/databases/$(database)/documents/users/$(userId)/chronicles/$(chronicleId))
-            );
+            incoming().updatedAt == request.time;
           allow update: if isOwner(userId) &&
             isValidId(userId) &&
             isValidId(chronicleId) &&

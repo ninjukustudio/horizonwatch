@@ -1,7 +1,7 @@
 import {
   collection,
   doc,
-  getDoc,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   query,
@@ -14,7 +14,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { BOOK_DEFAULT_TELEMETRY, BOOKS, HERO_PROFILES } from '../data/horizonLore';
 import type {
   BookNumber,
@@ -260,7 +260,7 @@ export async function ensureUserProfile(user: User): Promise<UserProfileDoc> {
   const photoURL = clampNullableString(user.photoURL, BLUEPRINT_LIMITS.PHOTO_URL_MAX);
 
   try {
-    const snap = await getDoc(ref);
+    const snap = await getDocFromServer(ref);
     if (!snap.exists()) {
       const created: UserProfileDoc = {
         uid: user.uid,
@@ -397,11 +397,14 @@ export async function createCloudChronicle(
   const lastTurn = turns[turns.length - 1];
   const endingReached = clampNullableString(lastTurn?.ending_reached, BLUEPRINT_LIMITS.ENDING_MAX);
 
-  try {
-    const batch = writeBatch(db);
-    const chronicleRef = doc(db, 'users', uid, 'chronicles', chronicleId);
+  // Guarantee parent /users/{uid} exists before creating subcollection chronicle
+  if (auth.currentUser && auth.currentUser.uid === uid) {
+    await ensureUserProfile(auth.currentUser);
+  }
 
-    batch.set(chronicleRef, {
+  const chronicleRef = doc(db, 'users', uid, 'chronicles', chronicleId);
+  try {
+    await setDoc(chronicleRef, {
       id: chronicleId,
       ownerId: uid,
       title: formatChronicleTitle(sanitizedState),
@@ -413,39 +416,30 @@ export async function createCloudChronicle(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-
-    // Atomic batch for initial turns (up to 450 in first batch; chunk remainder if huge)
-    const firstBatchTurns = turns.slice(0, 400);
-    for (const turn of firstBatchTurns) {
-      const turnId = makeTurnDocId(turn.turn_number);
-      const turnRef = doc(db, 'users', uid, 'chronicles', chronicleId, 'turns', turnId);
-      batch.set(turnRef, buildTurnFirestorePayload(uid, chronicleId, turn, true));
-    }
-
-    batch.update(doc(db, 'users', uid), {
-      activeChronicleId: chronicleId,
-      updatedAt: serverTimestamp(),
-    });
-
-    await batch.commit();
-
-    if (turns.length > 400) {
-      for (let i = 400; i < turns.length; i += 400) {
-        const extraBatch = writeBatch(db);
-        const slice = turns.slice(i, i + 400);
-        for (const turn of slice) {
-          const turnId = makeTurnDocId(turn.turn_number);
-          const turnRef = doc(db, 'users', uid, 'chronicles', chronicleId, 'turns', turnId);
-          extraBatch.set(turnRef, buildTurnFirestorePayload(uid, chronicleId, turn, true));
-        }
-        await extraBatch.commit();
-      }
-    }
-
-    return chronicleId;
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, chroniclePath);
+    handleFirestoreError(err, OperationType.CREATE, chroniclePath);
   }
+
+  // Write turns after parent chronicle exists in Firestore
+  const turnsPath = `${chroniclePath}/turns`;
+  try {
+    for (let i = 0; i < turns.length; i += 400) {
+      const batch = writeBatch(db);
+      const slice = turns.slice(i, i + 400);
+      for (const turn of slice) {
+        const turnId = makeTurnDocId(turn.turn_number);
+        const turnRef = doc(db, 'users', uid, 'chronicles', chronicleId, 'turns', turnId);
+        batch.set(turnRef, buildTurnFirestorePayload(uid, chronicleId, turn, true));
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, turnsPath);
+  }
+
+  await setActiveCloudChronicle(uid, chronicleId);
+
+  return chronicleId;
 }
 
 export async function appendCloudTurn(

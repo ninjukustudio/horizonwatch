@@ -5,18 +5,20 @@ import { BOOKS, HERO_PROFILES } from '../data/horizonLore';
 
 interface HeptalogyIndexViewProps {
   gameState: GameState | null;
+  selectedHero: HeroId;
   onJumpToBook: (heroId: HeroId, bookNumber: BookNumber) => void;
   isLoading: boolean;
 }
 
 export const HeptalogyIndexView: React.FC<HeptalogyIndexViewProps> = ({
   gameState,
+  selectedHero,
   onJumpToBook,
   isLoading,
 }) => {
   const activeBook = gameState?.meta.book_number;
-  const activeHeroId: HeroId = gameState?.meta.pov_hero_id ?? 'Quentin';
-  const activeHero = HERO_PROFILES.find((h) => h.id === activeHeroId)!;
+  const activeHeroId: HeroId = gameState?.meta.pov_hero_id ?? selectedHero;
+  const activeHero = HERO_PROFILES.find((h) => h.id === activeHeroId) ?? HERO_PROFILES[0];
 
   return (
     <main className="mx-auto max-w-[1160px] px-4 py-8 sm:px-6 space-y-8">
@@ -28,7 +30,7 @@ export const HeptalogyIndexView: React.FC<HeptalogyIndexViewProps> = ({
           The Horizon Watch Heptalogy
         </h1>
         <p className="text-sm text-slate-400 max-w-2xl">
-          Follow the complete arc from optimistic superheroics in Tower to the quiet post-reset world of Dower, or start a fresh branch at any volume as{' '}
+          Trace the seven-volume arc from the Watch Tower’s public debut in Tower to the final reckoning in Dower, or open a new branch at any volume as{' '}
           <span className="text-slate-200 font-medium">{activeHero.name}</span>.
         </p>
       </div>
@@ -70,11 +72,11 @@ export const HeptalogyIndexView: React.FC<HeptalogyIndexViewProps> = ({
 
                 <div className="space-y-1 text-xs text-slate-400">
                   <p>
-                    <span className="text-slate-300 font-medium">Skyquake Phenomenon: </span>
+                    <span className="text-slate-300 font-medium">Skyquake Signature: </span>
                     {book.skyquakeDescription}
                   </p>
                   <p>
-                    <span className="text-slate-300 font-medium">Core Dilemma: </span>
+                    <span className="text-slate-300 font-medium">Central Tension: </span>
                     {book.keyDilemma}
                   </p>
                 </div>

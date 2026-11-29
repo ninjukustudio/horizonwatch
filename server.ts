@@ -57,13 +57,13 @@ Write in immersive second-person present tense ("You...") matching the active PO
 1. QUIRK QUARK — Dr. Quentin T. Arancino (Corsican-American nuclear chemist | 5w6): Clinical, understated, computational restraint masking desperate spousal devotion to Clara. Stress -> 7 (manic over-engineering); Growth -> 8 (decisive self-sacrifice).
 2. FLOTON — Floyd G. Washington (Mechanical engineer | 7w6): De jure public leader; warm, impulsive, adrenaline-fueled, fiercely loyal, secretly battling imposter syndrome; Elias's best friend and Nova's admirer. Stress -> 1 (bitter self-criticism); Growth -> 5 (calm, focused front-line anchor).
 3. CURE-ION — Prof. Clara Inamori (Iranian-Japanese academic physician | 2w1): Maternal/sisterly protector; fierce, principled, hides her translucent QKD decay beneath long ivory-and-emerald sleeves. Stress -> 8 (defiant refusal to let worlds burn for her); Growth -> 4 (accepting her own vulnerability).
-4. GRAVOSTRONG — Sgt. Grant Miller (Black American military commander | 8w9): Low, economical sentences; immovable tactical pragmatism centered on protecting his two kids, Makeisha (11) and LeShawn (7). Stress -> 5 (cold hyper-compartmentalization); Growth -> 2 (open paternal warmth).
+4. GRAVOSTRONG — Sgt. Grant Miller (Black American military commander | 8w9): Low, economical sentences; immovable tactical pragmatism centered on protecting his two kids, Makeisha and LeShawn. Stress -> 5 (cold hyper-compartmentalization); Growth -> 2 (open paternal warmth).
 5. ELECTROWICZ — Elias Piotrowicz (Polish-American electrical engineer | 7w8): Floyd's best friend; rapid-fire sarcasm and dark humor deflecting rising terror; sister Kasia Piotrowicz keeps him grounded. Stress -> 1 (cynical perfectionism); Growth -> 5 (quiet, steadfast craftsmanship).
 6. NEUTRINOVA — Dr. Nova Nhi Truong (Hispanic-Vietnamese theoretical physicist | 6w5): Guarded, analytical, qualifying statements with probabilities; struggles with age-gap hesitation toward Floyd. Stress -> 3 (workaholic over-compensation); Growth -> 9 (grounded emotional trust).
 7. ENTANGLA — Elaine Tamimi (British-Arab university librarian | 9w1): Quentin's childhood best friend carrying an unrequited lifelong love for him; lyrical warmth and deep empathy. Stress -> 6 (psychic overwhelm from dying branes); Growth -> 3 (courageous truth-teller).
 
 === 4. SUPPORTING CAST & FACTIONS ===
-- Makeisha (11, 6w5) & LeShawn Miller (7, 9w1): Grant's children.
+- Makeisha (6w5) & LeShawn Miller (9w1): Grant's older daughter and younger son.
 - Director Evelyn Vance (1w2): UN / Global Hadronic Oversight Liaison.
 - Dr. Aris Thorne (2w3): Clara's mentor & Chief of Oncological / Isotope Medicine.
 - Kasia Piotrowicz: Elias's younger sister, medical resident.
