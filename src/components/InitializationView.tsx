@@ -296,13 +296,21 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
                 key={hero.id}
                 type="button"
                 onClick={() => onSelectHero(hero.id)}
-                className={`text-left p-5 border transition-colors flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                className={`relative overflow-hidden text-left p-5 border transition-colors flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                   isSelected
                     ? 'border-cyan-400 bg-[#0E1522]'
                     : 'border-slate-800 bg-[#0B0E17] hover:border-slate-600'
                 }`}
               >
-                <div className="space-y-2">
+                <img
+                  src={hero.portraitUrl}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  className="pointer-events-none select-none absolute inset-y-0 left-[73%] -translate-x-1/2 h-full w-auto max-w-none opacity-40 z-0"
+                />
+
+                <div className="relative z-10 space-y-2">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="text-base font-semibold text-slate-100">
                       {hero.name}
@@ -323,7 +331,7 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
                   </p>
                 </div>
 
-                <div className="border-t border-slate-800/80 pt-3 space-y-1 text-xs text-slate-400">
+                <div className="relative z-10 border-t border-slate-800/80 pt-3 space-y-1 text-xs text-slate-400">
                   <div>
                     <span className="text-slate-500">Suit: </span>
                     <span className="text-slate-200">{hero.suitName}</span>
@@ -375,32 +383,43 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
                 key={book.number}
                 type="button"
                 onClick={() => onSelectBook(book.number)}
-                className={`text-left p-4 border transition-colors flex flex-col justify-between gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                className={`text-left p-4 border transition-colors flex flex-col justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                   isSelected
                     ? 'border-cyan-400 bg-[#0E1522]'
                     : 'border-slate-800 bg-[#0B0E17] hover:border-slate-600'
                 }`}
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-xs text-slate-400">
-                      Book {book.number}
-                    </span>
-                    {book.recommended && (
-                      <span className="font-mono text-[11px] text-cyan-400">
-                        Recommended
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-xs text-slate-400">
+                        Book {book.number}
                       </span>
-                    )}
+                      {book.recommended && (
+                        <span className="font-mono text-[11px] text-cyan-400">
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display text-lg font-semibold text-slate-100">
+                      {book.title}
+                    </h3>
+                    <p className="text-xs text-slate-400">{book.subtitle}</p>
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-slate-100">
-                    {book.title}
-                  </h3>
-                  <p className="text-xs text-slate-400">{book.subtitle}</p>
-                </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {book.premise}
-                </p>
+                  <div className="w-full overflow-hidden border border-slate-800/80 bg-[#07090E]">
+                    <img
+                      src={book.coverUrl}
+                      alt={`Book ${book.number}: ${book.title} — ${book.subtitle} cover`}
+                      loading="lazy"
+                      className="block w-full h-auto"
+                    />
+                  </div>
+
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {book.premise}
+                  </p>
+                </div>
 
                 <div className="border-t border-slate-800/80 pt-2 space-y-1 text-[11px] text-slate-400">
                   <div>{book.genreTone}</div>

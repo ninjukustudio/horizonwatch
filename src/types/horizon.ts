@@ -107,6 +107,7 @@ export interface HeroProfile {
   signatureMoves: SignatureMove[];
   voiceSummary: string;
   specialPassive?: string;
+  portraitUrl: string;
 }
 
 export interface BookOverview {
@@ -118,6 +119,7 @@ export interface BookOverview {
   skyquakeDescription: string;
   premise: string;
   keyDilemma: string;
+  coverUrl: string;
   recommended?: boolean;
 }
 

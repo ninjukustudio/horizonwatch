@@ -74,6 +74,7 @@ export const HERO_PROFILES: HeroProfile[] = [
       'Dry, precise, clinical restraint masking bone-deep spousal devotion behind equations and contingencies.',
     specialPassive:
       'Involuntary Boundary Curator telemetry bleeds; starts with full knowledge of the Entropy Ledger.',
+    portraitUrl: '/assets/aistudio/quirk-quark-closeup_ebf84b2a.png',
   },
   {
     id: 'Floyd',
@@ -105,6 +106,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Warm, unguarded, rapid-fire enthusiasm; wears his heart completely on his sleeve.',
+    portraitUrl: '/assets/aistudio/floton-closeup_4c47dfb8.png',
   },
   {
     id: 'Clara',
@@ -136,6 +138,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Warm maternal authority and sharp, principled fierceness; hides translucent QKD decay beneath long ivory-and-emerald sleeves.',
+    portraitUrl: '/assets/aistudio/cure-ion-closeup_fad28dfa.png',
   },
   {
     id: 'Grant',
@@ -167,6 +170,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Low, economical, grounded sentences; immovable calm even when reality fractures.',
+    portraitUrl: '/assets/aistudio/gravostrong-closeup_49a93a4b.png',
   },
   {
     id: 'Elias',
@@ -198,6 +202,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Punchy, irreverent banter that deflects tension before it can crush morale.',
+    portraitUrl: '/assets/aistudio/electrowicz-closeup_5be2630b.png',
   },
   {
     id: 'Nova',
@@ -229,6 +234,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Cautious, analytical, qualifying statements with probabilities and caveats until certain of the math.',
+    portraitUrl: '/assets/aistudio/neutrinova-closeup_43efae65.png',
   },
   {
     id: 'Elaine',
@@ -260,6 +266,7 @@ export const HERO_PROFILES: HeroProfile[] = [
     ],
     voiceSummary:
       'Lyrical warmth, gentle humor, and disarming insight into everyone’s unspoken emotions.',
+    portraitUrl: '/assets/aistudio/entangla-closeup_67b78a8a.png',
   },
 ];
 
@@ -276,6 +283,7 @@ export const BOOKS: BookOverview[] = [
       'A year after the Picogram Incident, Horizon Watch steps onto the world stage during a collapsing North Atlantic station. Between public rescues, corporate opportunists, and strange acoustic tremors, the Circuit holds—though Quentin’s telemetry keeps logging a faint, unaccounted pulse.',
     keyDilemma:
       'Transparency vs. Stability: share the troubling anomalies buried in the diagnostics, or let the world believe in an effortless miracle.',
+    coverUrl: '/assets/aistudio/book-1-tower_7e56dbfa.jpg',
     recommended: true,
   },
   {
@@ -290,6 +298,7 @@ export const BOOKS: BookOverview[] = [
       'As Horizon Watch’s reputation grows, world powers demand weapons-grade access to their tech while hostile raids breach the upper atmosphere. Pushing the Circuit harder keeps the city standing and Clara steady—yet every overclock leaves the math harder to balance.',
     keyDilemma:
       'Reach vs. Restraint: answer escalating threats with maximum output, or hold the line before an unseen bill comes due.',
+    coverUrl: '/assets/aistudio/book-2-power_d4bc2a7a.jpg',
   },
   {
     number: 3,
@@ -303,6 +312,7 @@ export const BOOKS: BookOverview[] = [
       'Uninvited arrivals breach the Watch Tower carrying impossible telemetry—and accusations that turn seven allies against one another overnight. With trust fractured and public sanctuaries compromised, Horizon Watch must decide how much truth the team, or the world, can survive.',
     keyDilemma:
       'Loyalty vs. Conscience: preserve the Circuit that binds the team together, or fracture the alliance to face what it has been hiding.',
+    coverUrl: '/assets/aistudio/book-3-cower_6b7b5dc6.jpg',
   },
   {
     number: 4,
@@ -316,6 +326,7 @@ export const BOOKS: BookOverview[] = [
       'Under quarantined skies thick with exotic fallout, splintered factions turn desperate while Clara’s condition grows harder to conceal. Operating out of the public eye, the Watch confronts adversaries across the boundary who know every tactic in their playbook—because they share the same faces.',
     keyDilemma:
       'Survival vs. Recognition: do whatever it takes to protect your own, or extend mercy to reflections shaped by a darker path.',
+    coverUrl: '/assets/aistudio/book-4-shower_af2087e9.jpg',
   },
   {
     number: 5,
@@ -329,6 +340,7 @@ export const BOOKS: BookOverview[] = [
       'Adrift beyond normal telemetry, the Watch stumbles into an impossible pocket of calm where heavy suits come off and old wounds seem to heal on their own. Yet the longer they linger in that timeless quiet, the clearer it becomes that nothing in physics stays free for long.',
     keyDilemma:
       'Sanctuary vs. Reckoning: linger inside a gentle miracle, or shatter the quiet before its hidden price consumes everything outside.',
+    coverUrl: '/assets/aistudio/book-5-bower_8e83bf2b.jpg',
   },
   {
     number: 6,
@@ -342,6 +354,7 @@ export const BOOKS: BookOverview[] = [
       'The sky above the ruined Tower blooms with overlapping horizons as the cumulative debt of seven voices comes due at once. With reality folding inward and no escape left in the equations, Quentin faces one final calculation—and a price only one person can pay.',
     keyDilemma:
       'Memory vs. Closure: leave behind an unspoken trace of what endured, or balance the final equation down to zero.',
+    coverUrl: '/assets/aistudio/book-6-flower_02bf0e21.jpg',
   },
   {
     number: 7,
@@ -355,6 +368,7 @@ export const BOOKS: BookOverview[] = [
       'After the horizon closes, dawn breaks over a strangely ordinary world where the sirens never sounded. Among familiar strangers going about quiet lives, something small feels missing—an outline in the margins that no archive can quite name.',
     keyDilemma:
       'Inheritance vs. Absence: learning how to live forward when the shape of your peace belongs to someone you cannot quite recall.',
+    coverUrl: '/assets/aistudio/book-7-dower_32ff8279.jpg',
   },
 ];
 
