@@ -123,6 +123,8 @@ export default function App() {
         autoRestoredRef.current = true;
         setActiveChronicleId(match.id);
         setGameState(match.gameState);
+        setSelectedHero(match.gameState.meta.pov_hero_id);
+        setSelectedBook(match.gameState.meta.book_number);
       }
     }
   }, [isCloudVerified, profile?.activeChronicleId, chronicles, activeChronicleId, gameState, turns.length]);
@@ -141,6 +143,8 @@ export default function App() {
           setTurns(cloudTurns);
           const latestState = cloudTurns[cloudTurns.length - 1].state;
           setGameState(latestState);
+          setSelectedHero(latestState.meta.pov_hero_id);
+          setSelectedBook(latestState.meta.book_number);
           persistSession(latestState, cloudTurns);
         }
       },
@@ -332,6 +336,8 @@ export default function App() {
     }
     setActiveChronicleId(null);
     setGameState(saved.gameState);
+    setSelectedHero(saved.gameState.meta.pov_hero_id);
+    setSelectedBook(saved.gameState.meta.book_number);
     setTurns(saved.turns);
     setActiveView('chronicle');
     setError(null);
@@ -342,6 +348,8 @@ export default function App() {
     autoRestoredRef.current = true;
     setActiveChronicleId(chronicle.id);
     setGameState(chronicle.gameState);
+    setSelectedHero(chronicle.gameState.meta.pov_hero_id);
+    setSelectedBook(chronicle.gameState.meta.book_number);
     setActiveView('chronicle');
     if (isCloudVerified && user) {
       await setActiveCloudChronicle(user.uid, chronicle.id);
@@ -413,6 +421,8 @@ export default function App() {
   ) => {
     setPendingImport(null);
     setGameState(nextState);
+    setSelectedHero(nextState.meta.pov_hero_id);
+    setSelectedBook(nextState.meta.book_number);
     setTurns(nextTurns);
     setError(null);
     setActiveView('chronicle');
@@ -569,7 +579,7 @@ export default function App() {
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#07090E] text-slate-100">
+    <div className="min-h-screen w-full flex flex-col bg-[#07090E] text-slate-100 overflow-x-clip">
       <TopBar
         activeView={activeView}
         onNavigate={setActiveView}
@@ -637,6 +647,9 @@ export default function App() {
         <HeptalogyIndexView
           gameState={gameState}
           selectedHero={selectedHero}
+          onSelectHero={setSelectedHero}
+          selectedBook={selectedBook}
+          onSelectBook={setSelectedBook}
           onJumpToBook={handleStartGame}
           isLoading={isLoading}
         />

@@ -1,5 +1,14 @@
 import React, { useRef } from 'react';
-import { ArrowRight, Cloud, LogIn, RotateCcw, Trash2, Upload } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  LogIn,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import type { BookNumber, HeroId } from '../types/horizon';
 import type { ChronicleSummaryDoc } from '../services/chronicleStore';
 import { BOOKS, HERO_PROFILES } from '../data/horizonLore';
@@ -46,8 +55,23 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeHeroProfile = HERO_PROFILES.find((h) => h.id === selectedHero)!;
-  const activeBook = BOOKS.find((b) => b.number === selectedBook)!;
+  const activeHeroIndex = HERO_PROFILES.findIndex((h) => h.id === selectedHero);
+  const safeHeroIndex = activeHeroIndex >= 0 ? activeHeroIndex : 0;
+  const activeHeroProfile = HERO_PROFILES[safeHeroIndex];
+
+  const activeBookIndex = BOOKS.findIndex((b) => b.number === selectedBook);
+  const safeBookIndex = activeBookIndex >= 0 ? activeBookIndex : 0;
+  const activeBook = BOOKS[safeBookIndex];
+
+  const stepHero = (delta: -1 | 1) => {
+    const nextIdx = (safeHeroIndex + delta + HERO_PROFILES.length) % HERO_PROFILES.length;
+    onSelectHero(HERO_PROFILES[nextIdx].id);
+  };
+
+  const stepBook = (delta: -1 | 1) => {
+    const nextIdx = (safeBookIndex + delta + BOOKS.length) % BOOKS.length;
+    onSelectBook(BOOKS[nextIdx].number);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -150,48 +174,106 @@ export const InitializationView: React.FC<InitializationViewProps> = ({
           )}
         </div>
 
-        {/* Scientific Causal Lattice Diagram */}
-        <div className="lg:col-span-5 border border-slate-800 bg-[#0B0E17] p-5 flex flex-col justify-between">
+        {/* Vertically Switchable Operative & Book Cover Pair */}
+        <div className="lg:col-span-5 border border-slate-800 bg-[#0B0E17] p-4 sm:p-5 flex flex-col justify-between gap-4">
           <div className="flex items-baseline justify-between text-xs text-slate-400 font-mono">
-            <span>Causal Lattice · Topological Suture</span>
-            <span>7 Nodes</span>
+            <span>Operative &amp; Volume Preview</span>
+            <span>{safeHeroIndex + 1}/7 · {safeBookIndex + 1}/7</span>
           </div>
 
-          <svg
-            viewBox="0 0 360 210"
-            className="w-full h-auto my-3"
-            role="img"
-            aria-label="Causal Lattice and Bulk Quarantine Schematic"
-          >
-            <line x1="20" y1="105" x2="340" y2="105" stroke="#1e293b" strokeWidth="1" strokeDasharray="3 3" />
-            <line x1="180" y1="15" x2="180" y2="195" stroke="#1e293b" strokeWidth="1" strokeDasharray="3 3" />
+          <div className="grid grid-cols-2 gap-3.5 items-stretch">
+            {/* Vertical Character Switcher */}
+            <div
+              className="flex flex-col gap-1.5"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  stepHero(-1);
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  stepHero(1);
+                }
+              }}
+              aria-label="Switch playable character vertically"
+            >
+              <button
+                type="button"
+                onClick={() => stepHero(-1)}
+                aria-label="Previous character"
+                className="w-full py-1.5 border border-slate-800 bg-[#07090E] text-slate-400 hover:border-cyan-400/70 hover:text-cyan-300 transition-colors flex items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              >
+                <ChevronUp className="w-4 h-4" />
+              </button>
 
-            {/* Parallel Branes */}
-            <ellipse cx="180" cy="105" rx="145" ry="76" fill="none" stroke="#1e293b" strokeWidth="1" />
-            <ellipse cx="180" cy="105" rx="105" ry="52" fill="none" stroke="#334155" strokeWidth="1" />
-            <circle cx="180" cy="105" r="24" fill="#0d1119" stroke="#06b6d4" strokeWidth="1.5" />
-            <circle cx="180" cy="105" r="5" fill="#06b6d4" />
+              <div className="relative aspect-[3/4] w-full overflow-hidden border border-slate-800 bg-gradient-to-b from-[#0E1626] via-[#0A101C] to-[#07090E]">
+                <img
+                  src={activeHeroProfile.portraitUrl}
+                  alt={`${activeHeroProfile.name} (${activeHeroProfile.codename})`}
+                  className="block h-full w-full object-cover object-center"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07090E] via-[#07090E]/85 to-transparent px-2.5 pb-2 pt-7">
+                  <div className="font-mono text-[11px] text-cyan-400 truncate">
+                    {activeHeroProfile.codename}
+                  </div>
+                  <div className="text-xs font-medium text-slate-100 truncate">
+                    {activeHeroProfile.name}
+                  </div>
+                </div>
+              </div>
 
-            {/* 6 Standard Model Rivets */}
-            {[0, 60, 120, 180, 240, 300].map((deg) => {
-              const rad = (deg * Math.PI) / 180;
-              const x = 180 + 105 * Math.cos(rad);
-              const y = 105 + 52 * Math.sin(rad);
-              return (
-                <g key={deg}>
-                  <line x1="180" y1="105" x2={x} y2={y} stroke="#1e293b" strokeWidth="1" />
-                  <circle cx={x} cy={y} r="4.5" fill="#0d1119" stroke="#94a3b8" strokeWidth="1.25" />
-                </g>
-              );
-            })}
+              <button
+                type="button"
+                onClick={() => stepHero(1)}
+                aria-label="Next character"
+                className="w-full py-1.5 border border-slate-800 bg-[#07090E] text-slate-400 hover:border-cyan-400/70 hover:text-cyan-300 transition-colors flex items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
 
-            <text x="26" y="30" className="fill-slate-500 font-mono text-[9px]">
-              Bulk Quarantine Membrane
-            </text>
-            <text x="192" y="98" className="fill-cyan-400 font-mono text-[9px]">
-              Quark Core
-            </text>
-          </svg>
+            {/* Vertical Book Cover Switcher */}
+            <div
+              className="flex flex-col gap-1.5"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  stepBook(-1);
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  stepBook(1);
+                }
+              }}
+              aria-label="Switch starting book vertically"
+            >
+              <button
+                type="button"
+                onClick={() => stepBook(-1)}
+                aria-label="Previous book"
+                className="w-full py-1.5 border border-slate-800 bg-[#07090E] text-slate-400 hover:border-cyan-400/70 hover:text-cyan-300 transition-colors flex items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              >
+                <ChevronUp className="w-4 h-4" />
+              </button>
+
+              <div className="relative aspect-[3/4] w-full overflow-hidden border border-slate-800 bg-[#07090E]">
+                <img
+                  src={activeBook.coverUrl}
+                  alt={`Book ${activeBook.number}: ${activeBook.title} — ${activeBook.subtitle} cover`}
+                  className="block h-full w-full object-contain"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => stepBook(1)}
+                aria-label="Next book"
+                className="w-full py-1.5 border border-slate-800 bg-[#07090E] text-slate-400 hover:border-cyan-400/70 hover:text-cyan-300 transition-colors flex items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
 
           <div className="border-t border-slate-800/80 pt-3 flex items-center justify-between text-xs text-slate-400 font-mono">
             <span>POV: {activeHeroProfile.codename}</span>

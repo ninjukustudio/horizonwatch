@@ -38,11 +38,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="border-b border-slate-800/90 bg-[#07090E]">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={() => onNavigate('chronicle')}
-          className="inline-flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0 hover:text-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
+          className="inline-flex items-center gap-2.5 font-display text-base sm:text-lg font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0 hover:text-cyan-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded"
         >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/30 bg-[#0B0E17] p-1">
             <HorizonWatchLogo className="w-full h-full" />
@@ -50,7 +50,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>Horizon Watch</span>
         </button>
 
-        <nav className="flex items-center gap-5 sm:gap-7 overflow-x-auto" aria-label="Primary navigation">
+        {/* Desktop inline navigation */}
+        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary navigation">
           {navItems.map((item) => {
             const isActive = activeView === item.id;
             return (
@@ -70,7 +71,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {authReady && (
             userDisplayName ? (
               <div className="flex items-center gap-2.5 text-xs">
@@ -80,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-[#0B0E17] border border-slate-800 rounded-md hover:border-slate-600 hover:text-slate-100 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 text-xs font-medium text-slate-300 bg-[#0B0E17] border border-slate-800 rounded-md hover:border-slate-600 hover:text-slate-100 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
@@ -91,7 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={onSignIn}
                 disabled={isSigningIn}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-cyan-200 bg-[#0B0E17] border border-cyan-500/40 rounded-md hover:border-cyan-400 hover:bg-[#0E1522] transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium text-cyan-200 bg-[#0B0E17] border border-cyan-500/40 rounded-md hover:border-cyan-400 hover:bg-[#0E1522] transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{isSigningIn ? 'Signing In...' : 'Sign In'}</span>
@@ -103,7 +104,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onResetSession}
-              className="px-4 py-2 text-xs font-medium text-slate-100 bg-slate-900 border border-slate-700 rounded-md hover:border-cyan-500/70 hover:text-cyan-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-medium text-slate-100 bg-slate-900 border border-slate-700 rounded-md hover:border-cyan-500/70 hover:text-cyan-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
             >
               New Chronicle
             </button>
@@ -119,6 +120,32 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Tablet & Mobile secondary ribbon navigation */}
+      <nav
+        className="lg:hidden border-t border-slate-800/70 bg-[#0A0D14]"
+        aria-label="Mobile and tablet navigation"
+      >
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between sm:justify-start sm:gap-8 px-4 sm:px-6">
+          {navItems.map((item) => {
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate(item.id)}
+                className={`py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                  isActive
+                    ? 'border-cyan-400 text-slate-100'
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </header>
   );
 };
