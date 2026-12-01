@@ -481,7 +481,169 @@ const CHOICES_ONLY_SCHEMA = {
   required: ['choices', 'ending_reached', 'book_transition_hint'],
 };
 
-async function hydrateChoicesWithRetry(
+interface TextModelSpec {
+  model: string;
+  thinkingLevel: ThinkingLevel;
+  maxAttempts: number;
+}
+
+const TEXT_MODEL_CASCADE: readonly TextModelSpec[] = [
+  {
+    model: 'gemini-4-hydrogen',
+    thinkingLevel: ThinkingLevel.LOW,
+    maxAttempts: 2,
+  },
+  {
+    model: 'gemini-3.1-flash-lite',
+    thinkingLevel: ThinkingLevel.LOW,
+    maxAttempts: 2,
+  },
+];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function stripJsonCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('```')) {
+    return trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+  }
+  return trimmed;
+}
+
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'string') return err;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+}
+
+function extractReadableErrorMessage(rawMessage: string): string {
+  const trimmed = rawMessage.trim();
+  if (trimmed.startsWith('{') || trimmed.includes('"error"')) {
+    const jsonStart = trimmed.indexOf('{');
+    if (jsonStart >= 0) {
+      try {
+        const parsed = JSON.parse(trimmed.slice(jsonStart)) as {
+          error?: { message?: unknown };
+          message?: unknown;
+        };
+        if (typeof parsed?.error?.message === 'string' && parsed.error.message.trim()) {
+          return parsed.error.message.trim();
+        }
+        if (typeof parsed?.message === 'string' && parsed.message.trim()) {
+          return parsed.message.trim();
+        }
+      } catch {
+        // Fall back to raw message
+      }
+    }
+  }
+  return trimmed;
+}
+
+type ErrorDisposition = 'abort' | 'cascade_immediately' | 'retry_then_cascade';
+
+function classifyGeminiError(err: unknown): ErrorDisposition {
+  const msg = getErrorMessage(err);
+  if (
+    msg.includes('403') ||
+    msg.includes('PERMISSION_DENIED') ||
+    msg.includes('API_KEY_INVALID')
+  ) {
+    return 'abort';
+  }
+  if (
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('404') ||
+    msg.includes('NOT_FOUND')
+  ) {
+    return 'cascade_immediately';
+  }
+  return 'retry_then_cascade';
+}
+
+async function generateStructuredJsonWithFallback<T>(
+  ai: GoogleGenAI,
+  prompt: string,
+  responseSchema: Record<string, unknown>,
+  validate: (parsed: T) => void
+): Promise<T> {
+  const attemptErrors: string[] = [];
+  let lastError: unknown;
+
+  for (let modelIndex = 0; modelIndex < TEXT_MODEL_CASCADE.length; modelIndex++) {
+    const spec = TEXT_MODEL_CASCADE[modelIndex];
+
+    for (let attempt = 1; attempt <= spec.maxAttempts; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model: spec.model,
+          contents: prompt,
+          config: {
+            systemInstruction: HORIZON_SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema,
+            thinkingConfig: {
+              thinkingLevel: spec.thinkingLevel,
+            },
+          },
+        });
+
+        const rawText = stripJsonCodeFences(response.text ?? '');
+        if (!rawText) {
+          throw new Error(`Model ${spec.model} returned an empty response.`);
+        }
+
+        const parsed = JSON.parse(rawText) as T;
+        validate(parsed);
+
+        if (modelIndex > 0) {
+          console.warn(
+            `Served Horizon Watch response via fallback model "${spec.model}" after primary failure(s): ${attemptErrors.join(' | ')}`
+          );
+        }
+
+        return parsed;
+      } catch (err) {
+        lastError = err;
+        const msg = getErrorMessage(err);
+        attemptErrors.push(`${spec.model}#${attempt}: ${extractReadableErrorMessage(msg)}`);
+        const disposition = classifyGeminiError(err);
+
+        if (disposition === 'abort') {
+          throw err;
+        }
+        if (disposition === 'cascade_immediately') {
+          console.warn(
+            `Model "${spec.model}" failed (${extractReadableErrorMessage(msg)}); cascading to next model.`
+          );
+          break;
+        }
+        if (attempt < spec.maxAttempts) {
+          const backoffMs = 350 * attempt + Math.floor(Math.random() * 150);
+          await sleep(backoffMs);
+        } else if (modelIndex < TEXT_MODEL_CASCADE.length - 1) {
+          console.warn(
+            `Model "${spec.model}" exhausted ${spec.maxAttempts} attempts (${extractReadableErrorMessage(msg)}); cascading to fallback model.`
+          );
+        }
+      }
+    }
+  }
+
+  throw lastError ?? new Error('All configured Gemini text models failed.');
+}
+
+async function hydrateChoicesWithFallback(
   ai: GoogleGenAI,
   prompt: string
 ): Promise<{
@@ -489,92 +651,87 @@ async function hydrateChoicesWithRetry(
   ending_reached: string | null;
   book_transition_hint: string | null;
 }> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction: HORIZON_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: CHOICES_ONLY_SCHEMA,
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-        },
-      });
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        throw new Error('Model returned an empty response.');
-      }
-      return JSON.parse(rawText) as {
-        choices: TurnResponsePayload['choices'];
-        ending_reached: string | null;
-        book_transition_hint: string | null;
-      };
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (
-        msg.includes('403') ||
-        msg.includes('PERMISSION_DENIED') ||
-        msg.includes('API_KEY_INVALID') ||
-        msg.includes('404') ||
-        msg.includes('429') ||
-        msg.includes('RESOURCE_EXHAUSTED')
-      ) {
-        throw err;
-      }
+  return generateStructuredJsonWithFallback(ai, prompt, CHOICES_ONLY_SCHEMA, (parsed) => {
+    if (!parsed || !Array.isArray(parsed.choices)) {
+      throw new Error('Model response missing choices array.');
     }
-  }
-  throw lastError;
+  });
 }
 
-async function generateTurnWithRetry(
+async function generateTurnWithFallback(
   ai: GoogleGenAI,
   prompt: string
 ): Promise<TurnResponsePayload> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction: HORIZON_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: TURN_RESPONSE_SCHEMA,
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-        },
-      });
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        throw new Error('Model returned an empty response.');
-      }
-      return JSON.parse(rawText) as TurnResponsePayload;
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (
-        msg.includes('403') ||
-        msg.includes('PERMISSION_DENIED') ||
-        msg.includes('API_KEY_INVALID') ||
-        msg.includes('404') ||
-        msg.includes('429') ||
-        msg.includes('RESOURCE_EXHAUSTED')
-      ) {
-        throw err;
-      }
+  return generateStructuredJsonWithFallback(ai, prompt, TURN_RESPONSE_SCHEMA, (parsed) => {
+    if (
+      !parsed ||
+      !parsed.state ||
+      !parsed.state.meta ||
+      !Array.isArray(parsed.narrative_paragraphs)
+    ) {
+      throw new Error('Model response missing required narrative state.');
     }
+  });
+}
+
+function sendClassifiedGeminiError(
+  res: ApiResponse,
+  err: unknown,
+  contextLabel: string
+): void {
+  const rawMessage = getErrorMessage(err);
+  const cleanMessage = extractReadableErrorMessage(rawMessage);
+  console.error(`${contextLabel}:`, rawMessage);
+
+  if (
+    rawMessage.includes('403') ||
+    rawMessage.includes('PERMISSION_DENIED') ||
+    rawMessage.includes('API_KEY_INVALID')
+  ) {
+    sendJson(res, 403, {
+      error:
+        'Gemini API key permission denied or invalid. Please verify your API key in environment variables.',
+    });
+    return;
   }
-  throw lastError;
+
+  if (
+    rawMessage.includes('503') ||
+    rawMessage.includes('UNAVAILABLE') ||
+    cleanMessage.toLowerCase().includes('high demand')
+  ) {
+    sendJson(res, 503, {
+      error:
+        'All fallback Gemini story models are currently experiencing high demand. Please wait a moment and retry.',
+    });
+    return;
+  }
+
+  if (rawMessage.includes('429') || rawMessage.includes('RESOURCE_EXHAUSTED')) {
+    sendJson(res, 429, {
+      error: 'Gemini API rate limit or quota reached. Please wait a moment and try again.',
+    });
+    return;
+  }
+
+  if (rawMessage.includes('404') || rawMessage.includes('NOT_FOUND')) {
+    sendJson(res, 404, {
+      error: 'Requested Gemini model was not found. Check model configuration.',
+    });
+    return;
+  }
+
+  sendJson(res, 500, {
+    error: `${contextLabel}: ${cleanMessage}`,
+  });
 }
 
 export function handleHealthRequest(_req: ApiRequest, res: ApiResponse): void {
-  sendJson(res, 200, { ok: true, hasApiKey: Boolean(process.env.GEMINI_API_KEY) });
+  sendJson(res, 200, {
+    ok: true,
+    hasApiKey: Boolean(process.env.GEMINI_API_KEY),
+    models: TEXT_MODEL_CASCADE.map((spec) => spec.model),
+  });
 }
 
 export async function handleRpgTurnRequest(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -640,7 +797,7 @@ DIRECTIVE:
 The player just resumed a saved chronicle log at Turn #${currentState.meta.turn_count}. Do NOT advance the story or rewrite prose. Generate 3 to 4 distinct, meaningful Decision Matrix choices tailored to the final scene above, ${currentState.meta.pov_hero}'s Enneagram state, and strict Information Asymmetry.${erasureDirective}`;
 
     try {
-      const hydrated = await hydrateChoicesWithRetry(ai, choicePrompt);
+      const hydrated = await hydrateChoicesWithFallback(ai, choicePrompt);
       sendJson(res, 200, {
         choices:
           Array.isArray(hydrated.choices) && hydrated.choices.length > 0
@@ -658,9 +815,7 @@ The player just resumed a saved chronicle log at Turn #${currentState.meta.turn_
       });
       return;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
-      console.error('Gemini choice hydration failed:', message);
-      sendJson(res, 500, { error: `Choice regeneration failed: ${message}` });
+      sendClassifiedGeminiError(res, err, 'Choice regeneration failed');
       return;
     }
   }
@@ -688,7 +843,7 @@ ${turnDirective}${erasureDirective}
 Return strictly valid JSON matching the schema. Set state.meta.turn_count to ${nextTurnCount}.`;
 
   try {
-    const payload = await generateTurnWithRetry(ai, prompt);
+    const payload = await generateTurnWithFallback(ai, prompt);
     const sanitizedState = sanitizeGameState(payload.state, currentState, nextTurnCount);
 
     const safePayload: TurnResponsePayload = {
@@ -729,35 +884,6 @@ Return strictly valid JSON matching the schema. Set state.meta.turn_count to ${n
 
     sendJson(res, 200, safePayload);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
-    console.error('Gemini turn generation failed:', message);
-
-    if (
-      message.includes('403') ||
-      message.includes('PERMISSION_DENIED') ||
-      message.includes('API_KEY_INVALID')
-    ) {
-      sendJson(res, 403, {
-        error:
-          'Gemini API key permission denied or invalid. Please verify your API key in environment variables.',
-      });
-      return;
-    }
-    if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
-      sendJson(res, 429, {
-        error: 'Gemini API rate limit or quota reached. Please wait a moment and try again.',
-      });
-      return;
-    }
-    if (message.includes('404') || message.includes('NOT_FOUND')) {
-      sendJson(res, 404, {
-        error: 'Requested Gemini model was not found. Check model configuration.',
-      });
-      return;
-    }
-
-    sendJson(res, 500, {
-      error: `Narrative engine error: ${message}`,
-    });
+    sendClassifiedGeminiError(res, err, 'Narrative engine error');
   }
 }
