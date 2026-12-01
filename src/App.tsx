@@ -42,6 +42,18 @@ import { CompareCheckpointModal } from './components/CompareCheckpointModal';
 
 const STORAGE_KEY = 'horizon_watch_save_v1';
 
+const TEXT_MODEL_CASCADE_COUNT = 2;
+
+class ApiRequestError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+  }
+}
+
 async function parseApiJson<T>(res: Response): Promise<T> {
   const raw = await res.text();
   let parsed: unknown = null;
@@ -51,13 +63,14 @@ async function parseApiJson<T>(res: Response): Promise<T> {
     } catch {
       if (!res.ok) {
         const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 140);
-        throw new Error(
+        throw new ApiRequestError(
           snippet
             ? `Server error (${res.status}): ${snippet}`
-            : `Request failed with status ${res.status}`
+            : `Request failed with status ${res.status}`,
+          res.status
         );
       }
-      throw new Error('Server returned an invalid JSON response.');
+      throw new ApiRequestError('Server returned an invalid JSON response.', res.status);
     }
   }
   if (!res.ok) {
@@ -68,12 +81,38 @@ async function parseApiJson<T>(res: Response): Promise<T> {
       typeof (parsed as { error?: unknown }).error === 'string'
         ? (parsed as { error: string }).error
         : `Request failed with status ${res.status}`;
-    throw new Error(errMessage);
+    throw new ApiRequestError(errMessage, res.status);
   }
   if (parsed === null) {
-    throw new Error('Server returned an empty response.');
+    throw new ApiRequestError('Server returned an empty response.', res.status);
   }
   return parsed as T;
+}
+
+async function fetchTurnApiWithCascade<T>(
+  buildBody: (modelIndex: number) => Record<string, unknown>
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let modelIndex = 0; modelIndex < TEXT_MODEL_CASCADE_COUNT; modelIndex++) {
+    try {
+      const res = await fetch('/api/rpg/turn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildBody(modelIndex)),
+      });
+      return await parseApiJson<T>(res);
+    } catch (err) {
+      lastError = err;
+      if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Unable to reach narrative engine.');
 }
 
 interface SavedSession {
@@ -220,23 +259,20 @@ export default function App() {
     setLastRequest(req);
 
     try {
-      const res = await fetch('/api/rpg/turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          state: req.state,
-          recentTurns: req.recentTurns.map((t) => ({
-            turn_number: t.turn_number,
-            player_action: t.player_action,
-            narrative_paragraphs: t.narrative_paragraphs,
-          })),
-          actionText: req.actionText,
-          isOpeningTurn: req.isOpeningTurn,
-          advanceToBook: req.advanceToBook ?? null,
-        }),
-      });
+      const promptTurns = req.recentTurns.slice(-3).map((t) => ({
+        turn_number: t.turn_number,
+        player_action: t.player_action,
+        narrative_paragraphs: t.narrative_paragraphs,
+      }));
 
-      const turnPayload = await parseApiJson<TurnResponsePayload>(res);
+      const turnPayload = await fetchTurnApiWithCascade<TurnResponsePayload>((modelIndex) => ({
+        state: req.state,
+        recentTurns: promptTurns,
+        actionText: req.actionText,
+        isOpeningTurn: req.isOpeningTurn,
+        advanceToBook: req.advanceToBook ?? null,
+        modelIndex,
+      }));
       const newTurn: TurnEntry = {
         ...turnPayload,
         id: `turn-${turnPayload.state.meta.turn_count}-${Date.now()}`,
@@ -284,25 +320,22 @@ export default function App() {
     setIsHydratingChoices(true);
     setError(null);
     try {
-      const res = await fetch('/api/rpg/turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          state: restoredState,
-          recentTurns: restoredTurns.slice(-5).map((t) => ({
-            turn_number: t.turn_number,
-            player_action: t.player_action,
-            narrative_paragraphs: t.narrative_paragraphs,
-          })),
-          hydrateChoicesOnly: true,
-        }),
-      });
+      const promptTurns = restoredTurns.slice(-3).map((t) => ({
+        turn_number: t.turn_number,
+        player_action: t.player_action,
+        narrative_paragraphs: t.narrative_paragraphs,
+      }));
 
-      const data = await parseApiJson<{
+      const data = await fetchTurnApiWithCascade<{
         choices?: ChoiceOption[];
         ending_reached?: string | null;
         book_transition_hint?: string | null;
-      }>(res);
+      }>((modelIndex) => ({
+        state: restoredState,
+        recentTurns: promptTurns,
+        hydrateChoicesOnly: true,
+        modelIndex,
+      }));
 
       const choices = data.choices ?? [];
       const endingReached = data.ending_reached ?? null;

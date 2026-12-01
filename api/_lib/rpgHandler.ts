@@ -450,6 +450,7 @@ interface TurnRequestBody {
   actionText?: string;
   isOpeningTurn?: boolean;
   hydrateChoicesOnly?: boolean;
+  modelIndex?: number;
   advanceToBook?: {
     book_number: number;
     book_title: string;
@@ -484,25 +485,23 @@ const CHOICES_ONLY_SCHEMA = {
 interface TextModelSpec {
   model: string;
   thinkingLevel: ThinkingLevel;
-  maxAttempts: number;
+  timeoutMs: number;
 }
 
 const TEXT_MODEL_CASCADE: readonly TextModelSpec[] = [
   {
     model: 'gemini-4-hydrogen',
     thinkingLevel: ThinkingLevel.LOW,
-    maxAttempts: 2,
+    timeoutMs: 24_000,
   },
   {
     model: 'gemini-3.1-flash-lite',
-    thinkingLevel: ThinkingLevel.LOW,
-    maxAttempts: 2,
+    thinkingLevel: ThinkingLevel.MINIMAL,
+    timeoutMs: 22_000,
   },
 ];
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const SERVER_CASCADE_TOTAL_BUDGET_MS = 50_000;
 
 function stripJsonCodeFences(raw: string): string {
   const trimmed = raw.trim();
@@ -549,93 +548,131 @@ function extractReadableErrorMessage(rawMessage: string): string {
   return trimmed;
 }
 
-type ErrorDisposition = 'abort' | 'cascade_immediately' | 'retry_then_cascade';
-
-function classifyGeminiError(err: unknown): ErrorDisposition {
+function isAbortableAuthError(err: unknown): boolean {
   const msg = getErrorMessage(err);
-  if (
+  return (
     msg.includes('403') ||
     msg.includes('PERMISSION_DENIED') ||
     msg.includes('API_KEY_INVALID')
-  ) {
-    return 'abort';
+  );
+}
+
+async function callModelWithTimeout<T>(
+  ai: GoogleGenAI,
+  spec: TextModelSpec,
+  prompt: string,
+  responseSchema: Record<string, unknown>,
+  validate: (parsed: T) => void,
+  timeoutMs: number
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const timeoutError = new Error(
+        `Model ${spec.model} timed out after ${Math.round(timeoutMs / 1000)}s.`
+      );
+      controller.abort(timeoutError);
+      reject(timeoutError);
+    }, timeoutMs);
+  });
+
+  try {
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model: spec.model,
+        contents: prompt,
+        config: {
+          systemInstruction: HORIZON_SYSTEM_INSTRUCTION,
+          responseMimeType: 'application/json',
+          responseSchema,
+          thinkingConfig: {
+            thinkingLevel: spec.thinkingLevel,
+          },
+          abortSignal: controller.signal,
+        },
+      }),
+      timeoutPromise,
+    ]);
+
+    const rawText = stripJsonCodeFences(response.text ?? '');
+    if (!rawText) {
+      throw new Error(`Model ${spec.model} returned an empty response.`);
+    }
+
+    const parsed = JSON.parse(rawText) as T;
+    validate(parsed);
+    return parsed;
+  } catch (err) {
+    if (controller.signal.aborted) {
+      const reason = controller.signal.reason;
+      if (reason instanceof Error) {
+        throw reason;
+      }
+      throw new Error(`Model ${spec.model} timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    throw err;
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
   }
-  if (
-    msg.includes('429') ||
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('404') ||
-    msg.includes('NOT_FOUND')
-  ) {
-    return 'cascade_immediately';
-  }
-  return 'retry_then_cascade';
 }
 
 async function generateStructuredJsonWithFallback<T>(
   ai: GoogleGenAI,
   prompt: string,
   responseSchema: Record<string, unknown>,
-  validate: (parsed: T) => void
+  validate: (parsed: T) => void,
+  requestedModelIndex?: number
 ): Promise<T> {
+  if (typeof requestedModelIndex === 'number') {
+    const spec = TEXT_MODEL_CASCADE[requestedModelIndex];
+    return callModelWithTimeout(ai, spec, prompt, responseSchema, validate, spec.timeoutMs);
+  }
+
+  const deadline = Date.now() + SERVER_CASCADE_TOTAL_BUDGET_MS;
   const attemptErrors: string[] = [];
   let lastError: unknown;
 
   for (let modelIndex = 0; modelIndex < TEXT_MODEL_CASCADE.length; modelIndex++) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 3_000) {
+      break;
+    }
+
     const spec = TEXT_MODEL_CASCADE[modelIndex];
+    const callTimeoutMs = Math.min(spec.timeoutMs, remainingMs);
 
-    for (let attempt = 1; attempt <= spec.maxAttempts; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: spec.model,
-          contents: prompt,
-          config: {
-            systemInstruction: HORIZON_SYSTEM_INSTRUCTION,
-            responseMimeType: 'application/json',
-            responseSchema,
-            thinkingConfig: {
-              thinkingLevel: spec.thinkingLevel,
-            },
-          },
-        });
+    try {
+      const result = await callModelWithTimeout(
+        ai,
+        spec,
+        prompt,
+        responseSchema,
+        validate,
+        callTimeoutMs
+      );
+      if (modelIndex > 0) {
+        console.warn(
+          `Served Horizon Watch response via fallback model "${spec.model}" after primary failure: ${attemptErrors.join(' | ')}`
+        );
+      }
+      return result;
+    } catch (err) {
+      lastError = err;
+      const msg = getErrorMessage(err);
+      attemptErrors.push(`${spec.model}: ${extractReadableErrorMessage(msg)}`);
 
-        const rawText = stripJsonCodeFences(response.text ?? '');
-        if (!rawText) {
-          throw new Error(`Model ${spec.model} returned an empty response.`);
-        }
+      if (isAbortableAuthError(err)) {
+        throw err;
+      }
 
-        const parsed = JSON.parse(rawText) as T;
-        validate(parsed);
-
-        if (modelIndex > 0) {
-          console.warn(
-            `Served Horizon Watch response via fallback model "${spec.model}" after primary failure(s): ${attemptErrors.join(' | ')}`
-          );
-        }
-
-        return parsed;
-      } catch (err) {
-        lastError = err;
-        const msg = getErrorMessage(err);
-        attemptErrors.push(`${spec.model}#${attempt}: ${extractReadableErrorMessage(msg)}`);
-        const disposition = classifyGeminiError(err);
-
-        if (disposition === 'abort') {
-          throw err;
-        }
-        if (disposition === 'cascade_immediately') {
-          console.warn(
-            `Model "${spec.model}" failed (${extractReadableErrorMessage(msg)}); cascading to next model.`
-          );
-          break;
-        }
-        if (attempt < spec.maxAttempts) {
-          const backoffMs = 350 * attempt + Math.floor(Math.random() * 150);
-          await sleep(backoffMs);
-        } else if (modelIndex < TEXT_MODEL_CASCADE.length - 1) {
-          console.warn(
-            `Model "${spec.model}" exhausted ${spec.maxAttempts} attempts (${extractReadableErrorMessage(msg)}); cascading to fallback model.`
-          );
-        }
+      if (modelIndex < TEXT_MODEL_CASCADE.length - 1) {
+        console.warn(
+          `Model "${spec.model}" failed (${extractReadableErrorMessage(msg)}); cascading immediately to fallback model.`
+        );
       }
     }
   }
@@ -645,33 +682,47 @@ async function generateStructuredJsonWithFallback<T>(
 
 async function hydrateChoicesWithFallback(
   ai: GoogleGenAI,
-  prompt: string
+  prompt: string,
+  requestedModelIndex?: number
 ): Promise<{
   choices: TurnResponsePayload['choices'];
   ending_reached: string | null;
   book_transition_hint: string | null;
 }> {
-  return generateStructuredJsonWithFallback(ai, prompt, CHOICES_ONLY_SCHEMA, (parsed) => {
-    if (!parsed || !Array.isArray(parsed.choices)) {
-      throw new Error('Model response missing choices array.');
-    }
-  });
+  return generateStructuredJsonWithFallback(
+    ai,
+    prompt,
+    CHOICES_ONLY_SCHEMA,
+    (parsed) => {
+      if (!parsed || !Array.isArray(parsed.choices)) {
+        throw new Error('Model response missing choices array.');
+      }
+    },
+    requestedModelIndex
+  );
 }
 
 async function generateTurnWithFallback(
   ai: GoogleGenAI,
-  prompt: string
+  prompt: string,
+  requestedModelIndex?: number
 ): Promise<TurnResponsePayload> {
-  return generateStructuredJsonWithFallback(ai, prompt, TURN_RESPONSE_SCHEMA, (parsed) => {
-    if (
-      !parsed ||
-      !parsed.state ||
-      !parsed.state.meta ||
-      !Array.isArray(parsed.narrative_paragraphs)
-    ) {
-      throw new Error('Model response missing required narrative state.');
-    }
-  });
+  return generateStructuredJsonWithFallback(
+    ai,
+    prompt,
+    TURN_RESPONSE_SCHEMA,
+    (parsed) => {
+      if (
+        !parsed ||
+        !parsed.state ||
+        !parsed.state.meta ||
+        !Array.isArray(parsed.narrative_paragraphs)
+      ) {
+        throw new Error('Model response missing required narrative state.');
+      }
+    },
+    requestedModelIndex
+  );
 }
 
 function sendClassifiedGeminiError(
@@ -696,13 +747,25 @@ function sendClassifiedGeminiError(
   }
 
   if (
+    rawMessage.includes('timed out') ||
+    rawMessage.includes('AbortError') ||
+    rawMessage.includes('504') ||
+    rawMessage.includes('DEADLINE_EXCEEDED')
+  ) {
+    sendJson(res, 504, {
+      error: 'Narrative model timed out under load. Please retry your turn.',
+    });
+    return;
+  }
+
+  if (
     rawMessage.includes('503') ||
     rawMessage.includes('UNAVAILABLE') ||
     cleanMessage.toLowerCase().includes('high demand')
   ) {
     sendJson(res, 503, {
       error:
-        'All fallback Gemini story models are currently experiencing high demand. Please wait a moment and retry.',
+        'Gemini story models are currently experiencing high demand. Please wait a moment and retry.',
     });
     return;
   }
@@ -769,8 +832,21 @@ export async function handleRpgTurnRequest(req: ApiRequest, res: ApiResponse): P
     return;
   }
 
+  let requestedModelIndex: number | undefined;
+  if (body.modelIndex !== undefined) {
+    if (
+      !Number.isInteger(body.modelIndex) ||
+      body.modelIndex < 0 ||
+      body.modelIndex >= TEXT_MODEL_CASCADE.length
+    ) {
+      sendJson(res, 400, { error: 'Invalid modelIndex specified.' });
+      return;
+    }
+    requestedModelIndex = body.modelIndex;
+  }
+
   const currentState = body.state;
-  const recentTurns = Array.isArray(body.recentTurns) ? body.recentTurns.slice(-5) : [];
+  const recentTurns = Array.isArray(body.recentTurns) ? body.recentTurns.slice(-3) : [];
 
   const historyDigest = recentTurns
     .map(
@@ -797,7 +873,7 @@ DIRECTIVE:
 The player just resumed a saved chronicle log at Turn #${currentState.meta.turn_count}. Do NOT advance the story or rewrite prose. Generate 3 to 4 distinct, meaningful Decision Matrix choices tailored to the final scene above, ${currentState.meta.pov_hero}'s Enneagram state, and strict Information Asymmetry.${erasureDirective}`;
 
     try {
-      const hydrated = await hydrateChoicesWithFallback(ai, choicePrompt);
+      const hydrated = await hydrateChoicesWithFallback(ai, choicePrompt, requestedModelIndex);
       sendJson(res, 200, {
         choices:
           Array.isArray(hydrated.choices) && hydrated.choices.length > 0
@@ -843,7 +919,7 @@ ${turnDirective}${erasureDirective}
 Return strictly valid JSON matching the schema. Set state.meta.turn_count to ${nextTurnCount}.`;
 
   try {
-    const payload = await generateTurnWithFallback(ai, prompt);
+    const payload = await generateTurnWithFallback(ai, prompt, requestedModelIndex);
     const sanitizedState = sanitizeGameState(payload.state, currentState, nextTurnCount);
 
     const safePayload: TurnResponsePayload = {
