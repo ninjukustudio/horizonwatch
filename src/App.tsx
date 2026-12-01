@@ -42,6 +42,40 @@ import { CompareCheckpointModal } from './components/CompareCheckpointModal';
 
 const STORAGE_KEY = 'horizon_watch_save_v1';
 
+async function parseApiJson<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  let parsed: unknown = null;
+  if (raw) {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      if (!res.ok) {
+        const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 140);
+        throw new Error(
+          snippet
+            ? `Server error (${res.status}): ${snippet}`
+            : `Request failed with status ${res.status}`
+        );
+      }
+      throw new Error('Server returned an invalid JSON response.');
+    }
+  }
+  if (!res.ok) {
+    const errMessage =
+      parsed &&
+      typeof parsed === 'object' &&
+      'error' in parsed &&
+      typeof (parsed as { error?: unknown }).error === 'string'
+        ? (parsed as { error: string }).error
+        : `Request failed with status ${res.status}`;
+    throw new Error(errMessage);
+  }
+  if (parsed === null) {
+    throw new Error('Server returned an empty response.');
+  }
+  return parsed as T;
+}
+
 interface SavedSession {
   gameState: GameState;
   turns: TurnEntry[];
@@ -202,12 +236,7 @@ export default function App() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || `Request failed with status ${res.status}`);
-      }
-
-      const turnPayload = data as TurnResponsePayload;
+      const turnPayload = await parseApiJson<TurnResponsePayload>(res);
       const newTurn: TurnEntry = {
         ...turnPayload,
         id: `turn-${turnPayload.state.meta.turn_count}-${Date.now()}`,
@@ -269,14 +298,15 @@ export default function App() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || `Request failed with status ${res.status}`);
-      }
+      const data = await parseApiJson<{
+        choices?: ChoiceOption[];
+        ending_reached?: string | null;
+        book_transition_hint?: string | null;
+      }>(res);
 
-      const choices = (data?.choices ?? []) as ChoiceOption[];
-      const endingReached = data?.ending_reached ?? null;
-      const transitionHint = data?.book_transition_hint ?? null;
+      const choices = data.choices ?? [];
+      const endingReached = data.ending_reached ?? null;
+      const transitionHint = data.book_transition_hint ?? null;
       const lastTurn = restoredTurns[restoredTurns.length - 1];
 
       const hydratedTurns = restoredTurns.map((t, idx) =>
